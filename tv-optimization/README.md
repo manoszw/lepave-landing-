@@ -1,4 +1,4 @@
-# Optimiser la TV TCL 65C845 (Google TV)
+# Optimiser une TV TCL Google TV (65C845, 55T69C)
 
 Le script se lance **depuis un ordinateur connecté au même Wi-Fi que la TV**.
 
@@ -16,7 +16,7 @@ Le script se lance **depuis un ordinateur connecté au même Wi-Fi que la TV**.
 ```bash
 ./optimize-tcl-tv.sh 192.168.1.42 scan       # voir ce qui est installé
 ./optimize-tcl-tv.sh 192.168.1.42 optimize   # optimiser
-./optimize-tcl-tv.sh 192.168.1.42 launcher   # remplacer l'accueil Google TV (voir plus bas)
+./optimize-tcl-tv.sh 192.168.1.42 salon      # installer le menu « Salon » (voir plus bas)
 ./optimize-tcl-tv.sh 192.168.1.42 restore    # tout annuler si besoin
 ```
 Au premier lancement, la TV demande d'autoriser l'ordinateur : choisir **Toujours autoriser**.
@@ -29,13 +29,18 @@ Au premier lancement, la TV demande d'autoriser l'ordinateur : choisir **Toujour
 L'Assistant Google est désactivé : le bouton micro de la télécommande et la recherche vocale ne marcheront plus (`restore` les réactive).
 Netflix, YouTube, Prime et le lanceur Google TV ne sont pas touchés.
 
-## Ce que fait `launcher`
-L'accueil Google TV affiche une grande bannière d'aperçus impossible à couper dans les réglages.
-1. Sur la TV, installer **Projectivy Launcher** depuis le Play Store.
-2. Lancer `launcher` : l'accueil Google TV est désactivé et la touche Accueil ouvre Projectivy.
-   Si la TV demande quel accueil utiliser, choisir Projectivy puis « Toujours ».
+## Le menu « Salon »
+Un écran d'accueil maison, ultra léger, qui remplace l'accueil Google TV (et sa bannière d'aperçus) :
+- l'heure, la date, et 4 tuiles : **Stremio, YouTube, YouTube Music, PS5** ;
+- le halo de fond prend la couleur de la tuile sélectionnée ;
+- **PS5** bascule sur la bonne prise HDMI (choisie au premier appui, appui long pour changer) ;
+- boutons **Entrées** et **Paramètres** en haut à droite ;
+- le bouton ⚙️ de la télécommande ouvre les Paramètres, partout.
 
-`restore` réactive l'accueil Google TV.
+`salon` installe `salon.apk`, désactive l'accueil Google TV et active le bouton ⚙️.
+`restore` remet l'accueil Google TV et désinstalle Salon.
+
+Le code est dans `launcher/` ; `launcher/build.sh` recompile `salon.apk`.
 
 ## Astuces sans ordinateur
 - Débrancher la TV 30 s de temps en temps (vraie remise à zéro de la mémoire).
