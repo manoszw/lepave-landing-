@@ -30,14 +30,14 @@ L'Assistant Google est désactivé : le bouton micro de la télécommande et la 
 Netflix, YouTube, Prime et le lanceur Google TV ne sont pas touchés.
 
 ## Le menu « Salon »
-Un écran d'accueil maison, ultra léger, qui remplace l'accueil Google TV (et sa bannière d'aperçus) :
+Un écran d'accueil maison, ultra léger, ouvert par la touche Accueil à la place de l'accueil Google TV :
 - l'heure, la date, et 4 tuiles : **Stremio, YouTube, YouTube Music, PS5** ;
 - le halo de fond prend la couleur de la tuile sélectionnée ;
 - **PS5** bascule sur la bonne prise HDMI (choisie au premier appui, appui long pour changer) ;
 - boutons **Entrées** et **Paramètres** en haut à droite ;
-- le bouton ⚙️ de la télécommande ouvre les Paramètres, partout.
+- le bouton ⚙️ garde son panneau d'origine (image, mode jeu) : l'accueil Google reste installé en coulisse.
 
-`salon` installe `salon.apk`, désactive l'accueil Google TV et active le bouton ⚙️.
+`salon` installe `salon.apk` et redirige la touche Accueil vers ce menu.
 `restore` remet l'accueil Google TV et désinstalle Salon.
 
 Le code est dans `launcher/` ; `launcher/build.sh` recompile `salon.apk`.

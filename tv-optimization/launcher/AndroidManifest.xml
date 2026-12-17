@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="fr.mano.salon"
-    android:versionCode="5"
-    android:versionName="1.4">
+    android:versionCode="6"
+    android:versionName="1.5">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -31,11 +31,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Fait marcher le bouton ⚙️ de la télécommande partout, même sans l'accueil Google. -->
+        <!-- Envoie la touche Accueil vers ce menu, l'accueil Google restant installé. -->
         <service
             android:name=".KeyService"
             android:exported="true"
-            android:label="Chambre – bouton Paramètres"
+            android:label="Chambre – touche Accueil"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

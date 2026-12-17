@@ -5,7 +5,7 @@
 # Usage :
 #   ./optimize-tcl-tv.sh <IP_DE_LA_TV> scan       # liste les applis installées
 #   ./optimize-tcl-tv.sh <IP_DE_LA_TV> optimize   # coupe les applis inutiles, accélère les animations
-#   ./optimize-tcl-tv.sh <IP_DE_LA_TV> salon      # installe le menu « Salon » à la place de l'accueil Google
+#   ./optimize-tcl-tv.sh <IP_DE_LA_TV> salon      # installe le menu « Chambre » sur la touche Accueil
 #   ./optimize-tcl-tv.sh <IP_DE_LA_TV> restore    # annule tout
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -62,7 +62,7 @@ BLOAT=(
   tv.arte.plus7                     # ARTE
 )
 
-# Accueil Google TV (bannière d'aperçus) et son accueil de secours.
+# Accueil Google TV et son accueil de secours (désactivés par les anciennes versions du script).
 STOCK_LAUNCHER=(
   com.google.android.apps.tv.launcherx
   com.google.android.tungsten.setupwraith
@@ -109,25 +109,27 @@ case "$MODE" in
     ;;
 
   salon)
-    echo "-> Installation du menu Salon"
+    echo "-> Installation du menu Chambre"
     adb -s "$IP:5555" install -r salon.apk >/dev/null
-    echo "-> Bouton ⚙️ de la télécommande → Paramètres"
+    echo "-> Accueil Google TV gardé pour le bouton ⚙️ (panneau image et mode jeu)"
+    for p in "${STOCK_LAUNCHER[@]}"; do
+      "${A[@]}" pm enable "$p" >/dev/null 2>&1 || true
+    done
+    echo "-> Touche Accueil de la télécommande → menu Chambre"
+    # Retirer puis remettre le service : Android le relance après la mise à jour de l'appli.
     current="$("${A[@]}" settings get secure enabled_accessibility_services | tr -d '\r')"
-    if [[ "$current" != *"$SALON_KEYS"* ]]; then
-      [[ -z "$current" || "$current" == "null" ]] && new="$SALON_KEYS" || new="$current:$SALON_KEYS"
-      "${A[@]}" settings put secure enabled_accessibility_services "$new"
+    others="$(tr ':' '\n' <<<"$current" | grep -vx -e "$SALON_KEYS" -e null -e '' | paste -sd: - || true)"
+    if [[ -n "$others" ]]; then
+      "${A[@]}" settings put secure enabled_accessibility_services "$others"
+      "${A[@]}" settings put secure enabled_accessibility_services "$others:$SALON_KEYS"
+    else
+      "${A[@]}" settings delete secure enabled_accessibility_services >/dev/null
+      "${A[@]}" settings put secure enabled_accessibility_services "$SALON_KEYS"
     fi
     "${A[@]}" settings put secure accessibility_enabled 1
-    echo "-> Désactivation de l'accueil Google TV"
-    list="$(installed)"
-    for p in "${STOCK_LAUNCHER[@]}"; do
-      if grep -qx "$p" <<<"$list"; then
-        "${A[@]}" pm disable-user --user 0 "$p" >/dev/null && echo "   désactivé : $p"
-      fi
-    done
     "${A[@]}" cmd package set-home-activity "$SALON/.HomeActivity" >/dev/null 2>&1 || true
     "${A[@]}" input keyevent KEYCODE_HOME
-    echo "Terminé. Si la TV demande quel accueil utiliser, choisis Salon puis « Toujours »."
+    echo "Terminé. Si la TV demande quel accueil utiliser, choisis Chambre puis « Toujours »."
     ;;
 
   restore)
