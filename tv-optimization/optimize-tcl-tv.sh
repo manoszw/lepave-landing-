@@ -49,10 +49,17 @@ BLOAT=(
   com.android.printspooler
   # Applis préinstallées non utilisées
   com.netflix.ninja                 # Netflix
+  com.netflix.tokenmanager          # Netflix (service de fond)
   com.amazon.amazonvideo.livingroom # Prime Video
   com.disney.disneyplus             # Disney+
   com.spotify.tv.android            # Spotify
   com.facebook.katana
+  com.canal.android.canal           # Canal+
+  com.orange.owtv.tv                # TV d'Orange
+  fr.francetv.pluzz                 # france.tv
+  fr.m6.m6replay                    # M6+
+  fr.tf1.mytf1                      # TF1+
+  tv.arte.plus7                     # ARTE
 )
 
 # Accueil Google TV (bannière d'aperçus) et son accueil de secours.
