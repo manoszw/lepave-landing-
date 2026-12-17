@@ -16,7 +16,9 @@ public class KeyService extends AccessibilityService {
             // Visible avec : adb logcat -s Salon
             Log.i("Salon", "touche " + event.getKeyCode() + " " + KeyEvent.keyCodeToString(event.getKeyCode()));
         }
-        if (event.getKeyCode() != KeyEvent.KEYCODE_SETTINGS) return false;
+        // La télécommande TCL envoie NOTIFICATION pour le bouton ⚙️ (le panneau de l'accueil Google).
+        int code = event.getKeyCode();
+        if (code != KeyEvent.KEYCODE_SETTINGS && code != KeyEvent.KEYCODE_NOTIFICATION) return false;
         if (event.getAction() == KeyEvent.ACTION_UP) {
             try {
                 // Nouvelle tâche à chaque fois : une instance déjà ouverte reste sinon cachée
