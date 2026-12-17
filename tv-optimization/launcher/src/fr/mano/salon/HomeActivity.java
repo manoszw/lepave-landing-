@@ -1,7 +1,5 @@
 package fr.mano.salon;
 
-import android.animation.ArgbEvaluator;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -10,9 +8,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -62,17 +60,17 @@ public class HomeActivity extends Activity {
         new Tile("Stremio", 0xFF7B5BF5, 0xFF3B1F8F, "com.stremio.one", "com.stremio.android"),
         new Tile("YouTube", 0xFFFF2D2D, 0xFF8A0000, "com.google.android.youtube.tv", "com.google.android.youtube.googletv"),
         new Tile("YouTube Music", 0xFFFF4E45, 0xFF3A0A0A, "com.google.android.youtube.tvmusic", "com.google.android.apps.youtube.music"),
-        new Tile("PS5", 0xFF0070D1, 0xFF00246B),
+        new Tile("PS5", 0xFF13284F, 0xFF030509),
     };
+
+    private static final int PAD = 64;
+    private static final int GAP = 28;
 
     private static final String PREFS = "salon";
     private static final String PREF_PS5_INPUT = "ps5_input";
 
-    private GlowView glow;
     private TextView title;
     private TextView greeting;
-    private int glowColor = TILES[0].color1;
-    private ValueAnimator glowAnim;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,13 +81,15 @@ public class HomeActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF07070C);
-        glow = new GlowView(this);
-        glow.setColor(glowColor);
-        root.addView(glow, match());
+        ImageView wallpaper = new ImageView(this);
+        wallpaper.setImageResource(R.drawable.wallpaper);
+        wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        root.addView(wallpaper, match());
+        root.addView(new ScrimView(this), match());
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(64), dp(44), dp(64), dp(56));
+        content.setPadding(dp(PAD), dp(44), dp(PAD), dp(56));
         content.setClipChildren(false);
         content.setClipToPadding(false);
         root.addView(content, match());
@@ -108,11 +108,15 @@ public class HomeActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
         row.setClipToPadding(false);
+        // Les 4 tuiles remplissent la largeur de l'écran, au format 16:9 des bannières.
+        int avail = getResources().getDisplayMetrics().widthPixels - 2 * dp(PAD);
+        int cardW = (avail - (TILES.length - 1) * dp(GAP)) / TILES.length;
+        int cardH = cardW * 9 / 16;
         View first = null;
         for (int i = 0; i < TILES.length; i++) {
             View card = buildCard(TILES[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(232), dp(132));
-            if (i > 0) lp.leftMargin = dp(32);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, cardH);
+            if (i > 0) lp.leftMargin = dp(GAP);
             row.addView(card, lp);
             if (first == null) first = card;
         }
@@ -224,19 +228,32 @@ public class HomeActivity extends Activity {
                 img.setImageDrawable(icon);
                 box.addView(img, new LinearLayout.LayoutParams(dp(56), dp(56)));
             }
-            TextView name = text(tile.isPs5() ? "PS5" : tile.title, tile.isPs5() ? 40 : 20, Color.WHITE,
-                    Typeface.create(tile.isPs5() ? "sans-serif-black" : "sans-serif-medium", Typeface.NORMAL));
-            box.addView(name);
             if (tile.isPs5()) {
-                TextView sub = text("PlayStation 5", 12, 0xB3FFFFFF, Typeface.DEFAULT);
-                sub.setLetterSpacing(0.15f);
+                TextView name = text("PS5", 42, Color.WHITE, Typeface.create("sans-serif-light", Typeface.NORMAL));
+                name.setLetterSpacing(0.22f);
+                box.addView(name);
+                View line = new View(this);
+                line.setBackgroundColor(0xFF2E8BFF);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(28), dp(2));
+                llp.topMargin = dp(8);
+                llp.bottomMargin = dp(8);
+                box.addView(line, llp);
+                TextView sub = text("PLAYSTATION", 10, 0x99FFFFFF, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                sub.setLetterSpacing(0.45f);
                 box.addView(sub);
-            } else if (pkg == null) {
+                card.addView(box, match());
+                return finishCard(card, tile);
+            }
+            box.addView(text(tile.title, 20, Color.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL)));
+            if (pkg == null) {
                 box.addView(text("Appuie pour l'installer", 12, 0xB3FFFFFF, Typeface.DEFAULT));
             }
             card.addView(box, match());
         }
+        return finishCard(card, tile);
+    }
 
+    private View finishCard(FrameLayout card, Tile tile) {
         GradientDrawable ring = new GradientDrawable();
         ring.setCornerRadius(dp(22));
         ring.setStroke(dp(3), Color.WHITE);
@@ -245,10 +262,7 @@ public class HomeActivity extends Activity {
             v.animate().scaleX(has ? 1.12f : 1f).scaleY(has ? 1.12f : 1f)
                     .translationZ(has ? dp(18) : 0)
                     .setDuration(160).setInterpolator(new DecelerateInterpolator()).withLayer().start();
-            if (has) {
-                title.setText(tile.title);
-                animateGlow(tile.color1);
-            }
+            if (has) title.setText(tile.title);
         });
         card.setOnClickListener(v -> {
             if (tile.isPs5()) openPs5();
@@ -258,18 +272,6 @@ public class HomeActivity extends Activity {
             card.setOnLongClickListener(v -> { pickInput(true); return true; });
         }
         return card;
-    }
-
-    private void animateGlow(int to) {
-        if (glowAnim != null) glowAnim.cancel();
-        glowAnim = ValueAnimator.ofObject(new ArgbEvaluator(), glowColor, to);
-        glowAnim.setDuration(420);
-        glowAnim.setInterpolator(new DecelerateInterpolator());
-        glowAnim.addUpdateListener(a -> {
-            glowColor = (int) a.getAnimatedValue();
-            glow.setColor(glowColor);
-        });
-        glowAnim.start();
     }
 
     // ---------- Actions ----------
@@ -413,30 +415,20 @@ public class HomeActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    /** Fond : halo coloré qui prend la couleur de la tuile sélectionnée. */
-    private static final class GlowView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private int color;
+    /** Assombrit le fond d'écran à gauche et en bas pour que l'heure et les tuiles restent lisibles. */
+    private static final class ScrimView extends View {
+        private final Paint paint = new Paint();
 
-        GlowView(Context c) { super(c); }
-
-        void setColor(int c) {
-            color = c;
-            invalidate();
-        }
+        ScrimView(Context c) { super(c); }
 
         @Override
         protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
-            if (w == 0 || h == 0) return;
-            int strong = (color & 0x00FFFFFF) | 0x8C000000;
-            paint.setShader(new RadialGradient(w * 0.32f, h * 0.38f, w * 0.62f,
-                    new int[]{strong, (color & 0x00FFFFFF) | 0x26000000, 0x00000000},
-                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, 0, w * 0.6f, 0,
+                    0xB3000000, 0x00000000, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
-            paint.setShader(new RadialGradient(w * 0.92f, h * 1.05f, w * 0.45f,
-                    new int[]{(color & 0x00FFFFFF) | 0x40000000, 0x00000000},
-                    null, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, h * 0.45f, 0, h,
+                    0x00000000, 0xD9000000, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
         }
     }
