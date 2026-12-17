@@ -28,7 +28,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
+import android.content.pm.ResolveInfo;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
@@ -36,10 +38,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 
-/** Écran d'accueil minimaliste : l'heure, 4 tuiles, rien d'autre. */
+/** Écran d'accueil minimaliste : l'heure, les tuiles des applis choisies, rien d'autre. */
 public class HomeActivity extends Activity {
 
     /** Une tuile : soit une appli (premier paquet installé de la liste), soit l'entrée HDMI de la PS5. */
@@ -68,9 +72,13 @@ public class HomeActivity extends Activity {
 
     private static final String PREFS = "salon";
     private static final String PREF_PS5_INPUT = "ps5_input";
+    /** Applis ajoutées à l'accueil, dans l'ordre, séparées par des virgules. */
+    private static final String PREF_PINNED = "pinned";
 
     private TextView title;
     private TextView greeting;
+    private LinearLayout row;
+    private String rowState;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -104,27 +112,29 @@ public class HomeActivity extends Activity {
         tlp.bottomMargin = dp(20);
         content.addView(title, tlp);
 
-        LinearLayout row = new LinearLayout(this);
+        // Rangée qui défile quand il y a plus de 4 tuiles ; elle déborde du padding
+        // pour que les tuiles agrandies au focus ne soient pas coupées.
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
+        row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
         row.setClipToPadding(false);
-        // Les 4 tuiles remplissent la largeur de l'écran, au format 16:9 des bannières.
-        int avail = getResources().getDisplayMetrics().widthPixels - 2 * dp(PAD);
-        int cardW = (avail - (TILES.length - 1) * dp(GAP)) / TILES.length;
-        int cardH = cardW * 9 / 16;
-        View first = null;
-        for (int i = 0; i < TILES.length; i++) {
-            View card = buildCard(TILES[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, cardH);
-            if (i > 0) lp.leftMargin = dp(GAP);
-            row.addView(card, lp);
-            if (first == null) first = card;
-        }
-        content.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.setPadding(dp(PAD), dp(18), dp(PAD), dp(18));
+        scroll.addView(row);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.leftMargin = -dp(PAD);
+        rlp.rightMargin = -dp(PAD);
+        rlp.topMargin = -dp(18);
+        rlp.bottomMargin = -dp(18);
+        content.addView(scroll, rlp);
 
         setContentView(root);
-        if (first != null) first.requestFocus();
+        fillRow();
     }
 
     @Override
@@ -132,6 +142,41 @@ public class HomeActivity extends Activity {
         super.onResume();
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         greeting.setText(h < 5 ? "BONNE NUIT" : h < 12 ? "BONJOUR" : h < 18 ? "BON APRÈS-MIDI" : "BONSOIR");
+        // Une appli a pu être installée ou désinstallée entre-temps.
+        if (!rowSignature().equals(rowState)) fillRow();
+    }
+
+    /** Les 4 tuiles de base, puis les applis ajoutées à l'accueil. */
+    private List<Tile> tiles() {
+        List<Tile> out = new ArrayList<>(Arrays.asList(TILES));
+        for (String pkg : pinned()) {
+            if (installed(new String[]{pkg}) != null) {
+                out.add(new Tile(label(pkg), 0xFF2A2A35, 0xFF0E0E14, pkg));
+            }
+        }
+        return out;
+    }
+
+    private String rowSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (Tile t : tiles()) sb.append(t.title).append(t.isPs5() ? "" : installed(t.packages)).append(';');
+        return sb.toString();
+    }
+
+    private void fillRow() {
+        row.removeAllViews();
+        // 4 tuiles remplissent la largeur de l'écran, au format 16:9 des bannières.
+        int avail = getResources().getDisplayMetrics().widthPixels - 2 * dp(PAD);
+        int cardW = (avail - (TILES.length - 1) * dp(GAP)) / TILES.length;
+        int cardH = cardW * 9 / 16;
+        List<Tile> tiles = tiles();
+        for (int i = 0; i < tiles.size(); i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, cardH);
+            if (i > 0) lp.leftMargin = dp(GAP);
+            row.addView(buildCard(tiles.get(i)), lp);
+        }
+        row.getChildAt(0).requestFocus();
+        rowState = rowSignature();
     }
 
     // ---------- En-tête : salutation, heure, date, raccourcis ----------
@@ -166,12 +211,18 @@ public class HomeActivity extends Activity {
         header.addView(left);
 
         header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        header.addView(pill("Entrées", v -> pickInput(false)));
-        View settings = pill("Paramètres", v -> openSettings());
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.leftMargin = dp(12);
-        header.addView(settings, slp);
+        View[] pills = {
+            pill("Applis", v -> showApps()),
+            pill("Play Store", v -> openPackage("com.android.vending", "Play Store")),
+            pill("Entrées", v -> pickInput(false)),
+            pill("Paramètres", v -> openSettings()),
+        };
+        for (int i = 0; i < pills.length; i++) {
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) plp.leftMargin = dp(12);
+            header.addView(pills[i], plp);
+        }
         return header;
     }
 
@@ -270,6 +321,8 @@ public class HomeActivity extends Activity {
         });
         if (tile.isPs5()) {
             card.setOnLongClickListener(v -> { pickInput(true); return true; });
+        } else if (pinned().contains(tile.packages[0])) {
+            card.setOnLongClickListener(v -> { appMenu(tile.packages[0]); return true; });
         }
         return card;
     }
@@ -283,10 +336,75 @@ public class HomeActivity extends Activity {
                     "Play Store indisponible");
             return;
         }
+        openPackage(pkg, tile.title);
+    }
+
+    private void openPackage(String pkg, String name) {
         PackageManager pm = getPackageManager();
         Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
         if (i == null) i = pm.getLaunchIntentForPackage(pkg);
-        launch(i, tile.title + " ne peut pas s'ouvrir");
+        launch(i, name + " ne peut pas s'ouvrir");
+    }
+
+    // ---------- Toutes les applis, et celles ajoutées à l'accueil ----------
+
+    private void showApps() {
+        PackageManager pm = getPackageManager();
+        Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        List<String[]> apps = new ArrayList<>();
+        for (ResolveInfo ri : pm.queryIntentActivities(query, 0)) {
+            String pkg = ri.activityInfo.packageName;
+            if (pkg.equals(getPackageName())) continue;
+            apps.add(new String[]{String.valueOf(ri.loadLabel(pm)), pkg});
+        }
+        Collections.sort(apps, (a, b) -> a[0].compareToIgnoreCase(b[0]));
+        CharSequence[] labels = new CharSequence[apps.size()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = apps.get(i)[0] + (pinned().contains(apps.get(i)[1]) ? "   ★" : "");
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Applis")
+                .setItems(labels, (d, which) -> appMenu(apps.get(which)[1]))
+                .show();
+    }
+
+    private void appMenu(String pkg) {
+        boolean isPinned = pinned().contains(pkg);
+        String name = label(pkg);
+        CharSequence[] actions = {"Ouvrir", isPinned ? "Retirer de l'accueil" : "Ajouter à l'accueil"};
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(name)
+                .setItems(actions, (d, which) -> {
+                    if (which == 0) {
+                        openPackage(pkg, name);
+                        return;
+                    }
+                    List<String> list = pinned();
+                    if (isPinned) list.remove(pkg);
+                    else list.add(pkg);
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString(PREF_PINNED, String.join(",", list)).apply();
+                    fillRow();
+                })
+                .show();
+    }
+
+    private List<String> pinned() {
+        String raw = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_PINNED, "");
+        List<String> out = new ArrayList<>();
+        for (String p : raw.split(",")) {
+            if (!p.isEmpty()) out.add(p);
+        }
+        return out;
+    }
+
+    private String label(String pkg) {
+        PackageManager pm = getPackageManager();
+        try {
+            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (PackageManager.NameNotFoundException e) {
+            return pkg;
+        }
     }
 
     private void openPs5() {
